@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      name="description"
+      content="Explore exchange targets with offline reference rates, local Monte Carlo simulations and historical tests."
+    />
+    <title>FX Window · Currency forecasts</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="src/style.css">
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="8" ry="3" />
+        <path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4" /></symbol>
+      <symbol id="run" viewBox="0 0 24 24"><path d="M3 12h17l-6-6m6 6-6 6" /></symbol>
+      <symbol id="chart" viewBox="0 0 24 24"><path d="M3 17l6-7 4 4 8-10m-7 0h7v7" /></symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <path d="M3 11a9 9 0 1 1 2 7m-2-7V5m0 6h6M12 7v5l3 2" />
+      </symbol>
+      <symbol id="compare" viewBox="0 0 24 24"><path d="M5 20V9m7 11V4m7 16v-7M2 20h20" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5m0-9v.5" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="frame bar">
+        <div class="brand">
+          <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#0b403c" />
+            <path
+              d="M7 23 15 15 20 20 29 10"
+              fill="none"
+              stroke="#a5f3c1"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M22 10h7v7"
+              stroke="#a5f3c1"
+              fill="none"
+              stroke-width="3"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
+          </svg>
+          FX Window
+        </div>
+        <div class="local">
+          <i></i>
+          Offline
+        </div>
+        <div class="actions">
+          <button id="import">
+            <svg><use href="#database" /></svg>
+            Data
+            <span class="wide"> &amp; import</span>
+          </button>
+          <button id="export">
+            <svg><use href="#download" /></svg>
+            Export
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="frame">
+      <noscript>Enable JavaScript to calculate forecasts locally.</noscript>
+      <aside class="card" id="setup">
+        <div class="between">
+          <h2>Exchange setup</h2>
+          <button class="link" id="reset">Reset</button>
+        </div>
+        <form id="controls">
+          <div class="pair">
+            <label>
+              From
+              <select id="from" aria-label="From currency" required></select>
+            </label>
+            <button
+              type="button"
+              id="reverse"
+              class="icon"
+              aria-label="Reverse currency pair"
+              title="Reverse pair and use the reference rate"
+            >
+              <svg><use href="#swap" /></svg>
+            </button>
+            <label>
+              To
+              <select id="to" aria-label="To currency" required></select>
+            </label>
+          </div>
+          <div class="duo">
+            <label>
+              You have
+              <input
+                id="amount"
+                type="number"
+                required
+                min="0.00000001"
+                max="100000000000000"
+                step="any"
+                inputmode="decimal"
+                value="1000"
+              />
+            </label>
+            <label>
+              Target proceeds
+              <input
+                id="goal"
+                type="number"
+                required
+                min="0.00000001"
+                max="100000000000000"
+                step="any"
+                inputmode="decimal"
+                value="1100"
+              />
+            </label>
+          </div>
+          <div class="duo rates">
+            <label>
+              <span>Exchange rate</span>
+              <input
+                id="bid"
+                type="number"
+                step="any"
+                min="0.0000000001"
+                max="10000000000"
+                inputmode="decimal"
+                required
+              />
+            </label>
+            <label>
+              <span id="feeText">Fee in USD</span>
+              <input
+                id="fee"
+                type="number"
+                min="0"
+                max="100000000000000"
+                step="any"
+                value="0"
+                required
+                inputmode="decimal"
+              />
+            </label>
+          </div>
+          <div class="small ratehelp">
+            <span id="ref"></span>
+            <button type="button" class="link" id="applyRef">Use rate</button>
+          </div>
+          <fieldset>
+            <legend>Forecast horizon</legend>
+            <div class="segment horizon">
+              <label>
+                <input name="months" type="radio" value="1" />
+                <span>1M</span>
+              </label>
+              <label>
+                <input name="months" type="radio" value="3" checked />
+                <span>3M</span>
+              </label>
+              <label>
+                <input name="months" type="radio" value="6" />
+                <span>6M</span>
+              </label>
+              <label>
+                <input name="months" type="radio" value="12" />
+                <span>1Y</span>
+              </label>
+            </div>
+          </fieldset>
+          <label class="schedule">
+            Check rates
+            <select id="frequency">
+              <option value="daily">Every weekday</option>
+              <option value="weekly">Once a week</option>
+            </select>
+          </label>
+          <fieldset class="models">
+            <legend class="sr">Select models to simulate</legend>
+            <div class="between">
+              <h3>Models</h3>
+              <button class="link" type="button" id="method">How they work</button>
+            </div>
+            <div id="models"></div>
+            <div class="small" id="weight">Equal weights across selected models.</div>
+          </fieldset>
+          <details id="advanced">
+            <summary>Advanced settings</summary>
+            <div class="duo">
+              <label>
+                Start date
+                <input id="start" type="date" required />
+              </label>
+              <label>
+                History limit
+                <select id="lookback">
+                  <option value="252">1 year</option>
+                  <option value="756">3 years</option>
+                  <option value="1260" selected>5 years</option>
+                </select>
+              </label>
+              <label>
+                Paths per model
+                <select id="paths">
+                  <option value="1000">1,000</option>
+                  <option value="10000" selected>10,000</option>
+                  <option value="25000">25,000</option>
+                  <option value="100000">100,000</option>
+                </select>
+              </label>
+              <label>
+                Random seed
+                <input id="seed" value="42" min="0" max="4294967295" required type="number" step="1" />
+              </label>
+            </div>
+            <label>
+              Excluded dates
+              <textarea id="closed" placeholder="2027-01-01, 2027-03-26" rows="2"></textarea>
+            </label>
+            <p class="small">
+              Enter closures as YYYY-MM-DD, separated by commas. Rates still move on excluded weekdays.
+            </p>
+          </details>
+          <p class="error" id="error" role="alert" hidden></p>
+          <button class="primary run" type="submit" id="submit">
+            Run forecast
+            <svg><use href="#run" /></svg>
+          </button>
+          <div id="source" class="small"></div>
+        </form>
+      </aside>
+      <section class="workspace">
+        <div class="between context">
+          <div>
+            <h1 id="title">EUR / USD</h1>
+            <div id="subtitle" class="small"></div>
+          </div>
+          <button id="edit" class="mobile">Edit setup</button>
+          <nav aria-label="Analysis views">
+            <button data-view="forecast" aria-pressed="true">
+              <svg><use href="#chart" /></svg>
+              Forecast
+            </button>
+            <button data-view="history" aria-pressed="false">
+              <svg><use href="#clock" /></svg>
+              History
+            </button>
+            <button data-view="backtest" aria-pressed="false">
+              <svg><use href="#compare" /></svg>
+              Backtest
+            </button>
+          </nav>
+        </div>
+        <div id="status" role="status" hidden></div>
+        <button type="button" id="quickRun" class="primary" hidden>Run forecast</button>
+        <section id="preview" class="card" hidden>
+          <h2>Quote preview</h2>
+          <div class="stats" id="quoteStats"></div>
+          <div id="previewChart" class="chart"></div>
+          <p class="small">
+            Rates are shown in the currency you receive per unit you sell. The reference history stays fixed
+            when you enter your own quote.
+          </p>
+        </section>
+        <div id="warning" class="notice" hidden></div>
+        <div id="output" hidden>
+          <section id="forecast" class="view">
+            <div class="summary">
+              <div>
+                <span>Chance of reaching target</span>
+                <strong id="hit"></strong>
+                <small id="endDate"></small>
+              </div>
+              <div>
+                <span>50% reached by</span>
+                <b id="median"></b>
+                <small id="medNote"></small>
+              </div>
+              <div>
+                <span id="netLabel">Proceeds now</span>
+                <b id="now"></b>
+                <small id="shortfall"></small>
+              </div>
+            </div>
+            <section class="card chartcard">
+              <div class="between">
+                <h2>Target probability</h2>
+                <div class="segment">
+                  <button data-chart="timing" aria-pressed="true">Timing</button>
+                  <button data-chart="models" aria-pressed="false">By model</button>
+                </div>
+              </div>
+              <div id="probChart" class="chart"></div>
+              <div class="insight">
+                <svg><use href="#info" /></svg>
+                <span id="insight"></span>
+              </div>
+            </section>
+            <section class="card">
+              <h2>Compare strategies</h2>
+              <p class="small" id="strategySub"></p>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Exchange rule</th>
+                      <th>10th percentile</th>
+                      <th>Median</th>
+                      <th>90th percentile</th>
+                      <th>Below now</th>
+                    </tr>
+                  </thead>
+                  <tbody id="strategy"></tbody>
+                </table>
+              </div>
+              <p class="small" id="failure"></p>
+            </section>
+            <section class="card">
+              <h2>Model breakdown</h2>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Model</th>
+                      <th>Weight</th>
+                      <th>Chance of hitting</th>
+                      <th>50% reached by</th>
+                    </tr>
+                  </thead>
+                  <tbody id="breakdown"></tbody>
+                </table>
+              </div>
+              <p class="small" id="params"></p>
+            </section>
+          </section>
+          <section id="history" class="view" hidden>
+            <section class="card">
+              <div class="between">
+                <h2>Reference rate history</h2>
+                <div class="segment" id="ranges">
+                  <button data-period="63" aria-pressed="true">3M</button>
+                  <button data-period="252" aria-pressed="false">1Y</button>
+                  <button data-period="1260" aria-pressed="false">5Y</button>
+                  <button data-period="0" aria-pressed="false">All</button>
+                </div>
+              </div>
+              <div class="stats" id="histStats"></div>
+              <div id="priceChart" class="chart"></div>
+              <p class="small" id="historyNote"></p>
+            </section>
+            <section class="card">
+              <h2>Recent observations</h2>
+              <div class="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Reference rate</th>
+                      <th>Daily change</th>
+                      <th>After fixed fee</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent"></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+          <section id="backtest" class="view" hidden>
+            <section class="card">
+              <h2>Rolling backtest</h2>
+              <p id="btIntro"></p>
+              <div class="between">
+                <button class="primary" id="runBack">Run backtest</button>
+                <button id="btSave" hidden>Download results</button>
+              </div>
+              <p class="small" id="btMessage" role="status"></p>
+              <div id="btResults" hidden>
+                <div id="btStats" class="stats"></div>
+                <div class="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Model</th>
+                        <th>Mean estimate</th>
+                        <th>Actual hit rate</th>
+                        <th>Brier score</th>
+                      </tr>
+                    </thead>
+                    <tbody id="btRows"></tbody>
+                  </table>
+                </div>
+                <div id="btChart" class="chart"></div>
+              </div>
+            </section>
+            <section class="card prose">
+              <h3>How to read the scores</h3>
+              <p>
+                The Brier score averages squared probability errors. Lower scores indicate closer agreement
+                with historical outcomes. A score of zero means every outcome was predicted perfectly.
+              </p>
+              <p>
+                Each forecast uses only prices available at its origin. Consecutive windows overlap. The
+                test compares models on the same percentage hurdle, without reconstructing shop quotes or
+                local holidays.
+              </p>
+            </section>
+          </section>
+        </div>
+        <footer>
+          <span>For research only. Reference rates can differ from available quotes.</span>
+          <button id="about" class="link">Data &amp; assumptions</button>
+        </footer>
+      </section>
+    </main>
+    <dialog id="dataDialog">
+      <div class="between">
+        <h2>Market data</h2>
+        <button class="icon close" aria-label="Close">×</button>
+      </div>
+      <p class="small" id="dataInfo"></p>
+      <div class="notice">
+        Files stay in this browser tab. Save a scenario to keep your settings and pair history.
+      </div>
+      <h3>Load a file</h3>
+      <p class="small">
+        Choose a daily CSV with
+        <code>date,close</code>
+        columns or reopen a saved FX Window JSON scenario. CSV rates must give the amount of the second
+        currency per unit of the first.
+      </p>
+      <div class="duo">
+        <label>
+          CSV base
+          <input id="baseCode" maxlength="3" value="EUR" />
+        </label>
+        <label>
+          CSV quote
+          <input id="quoteCode" maxlength="3" value="USD" />
+        </label>
+      </div>
+      <label class="file">
+        CSV or scenario · up to 5 MB
+        <input id="file" type="file" accept=".csv,.json" />
+      </label>
+      <div class="between">
+        <button class="link" id="example">Download sample CSV</button>
+        <button class="primary" id="load">Load file</button>
+      </div>
+      <p id="loadError" class="error" role="alert" hidden></p>
+      <hr />
+      <h3>Built-in ECB archive</h3>
+      <p class="small" id="ecbInfo"></p>
+      <button id="restore">Use ECB data</button>
+    </dialog>
+    <dialog id="saveDialog">
+      <div class="between">
+        <h2>Export analysis</h2>
+        <button class="icon close" aria-label="Close">×</button>
+      </div>
+      <p class="small">Exports use the last completed forecast. Files are saved on your device.</p>
+      <button class="choice" id="project">
+        Save scenario · JSON
+        <small>Settings and pair history, ready to reopen</small>
+      </button>
+      <button class="choice" id="saveCSV">
+        Forecast · CSV
+        <small>Dates, first hits, cumulative and model probabilities</small>
+      </button>
+      <button class="choice" id="historyCSV">
+        Pair history · CSV
+        <small>Reference rates from the active dataset</small>
+      </button>
+      <button class="choice" id="print">
+        Print current view
+        <small>Use your browser's print dialog to save a PDF</small>
+      </button>
+    </dialog>
+    <dialog id="methodDialog" class="prose">
+      <div class="between">
+        <h2>How the estimates work</h2>
+        <button class="icon close" aria-label="Close">×</button>
+      </div>
+      <p>
+        FX Window estimates the first time net proceeds meet your target. The rate field means the units you
+        receive for one unit you sell. Enter a provider's buying rate if you have one. Only add fees that
+        are outside the quote.
+      </p>
+      <div id="methodList"></div>
+      <h3>Assumptions</h3>
+      <p>
+        Each selected model gets equal weight. Simulations use zero expected log return. A manually entered
+        rate follows the percentage moves of the reference pair. No changing spread, interest or intra-day
+        trading is included.
+      </p>
+      <p>
+        The starting quote counts immediately. Future observations occur on weekdays, or on the last
+        available weekday of each week. Include local holidays in Advanced settings if needed. The 50% date
+        is the earliest point when at least half the paths have reached the target.
+      </p>
+      <p>
+        Backtests use 21 observed sessions per month, with a new origin every five sessions. The weekly
+        approximation checks every fifth session and the final session.
+      </p>
+      <h3>Data source</h3>
+      <p>
+        Source: ECB statistics. The archive contains daily euro reference rates. Cross rates, simulations
+        and scores are calculations by FX Window. The ECB does not endorse this tool. Reference rates are
+        for information only.
+      </p>
+    </dialog>
+    <script src="data/ecb.js"></script>
+    <script src="src/data.js"></script>
+    <script src="src/engine.js"></script>
+    <script src="src/charts.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>

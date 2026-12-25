@@ -1,0 +1,13 @@
+{
+  "name": "fx-window",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Offline first-passage simulations and rolling backtests for currency exchange targets.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "python3 scripts/bundle.py",
+    "start": "python3 -m http.server 8080 --bind 127.0.0.1"
+  },
+  "engines": { "node": ">=22" }
+}

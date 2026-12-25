@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+*-scenario.json
+*-backtest.csv
+*-forecast.csv
+*-history.csv
+local/
